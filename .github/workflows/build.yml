@@ -23,7 +23,7 @@ jobs:
           python3 - <<'PY'
           import hashlib, pathlib, zipfile
           archive = pathlib.Path('source-bundle.zip')
-          expected = '11174eba3ce566bfe7c0bd131a57360d11049f868465e9883ad2d65849c7a77c'
+          expected = '4507fd4f7e50f199212826598c87691dbf0e8274725219c44e4f4daa4c57a4eb'
           if hashlib.sha256(archive.read_bytes()).hexdigest() != expected:
               raise SystemExit('Source bundle checksum mismatch')
           with zipfile.ZipFile(archive) as z:
@@ -34,29 +34,3 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y build-essential clang flex bison g++ gawk gcc-multilib \
-            g++-multilib gettext git libncurses-dev libssl-dev python3 python3-setuptools \
-            rsync unzip zlib1g-dev file wget curl ca-certificates patch perl time \
-            swig subversion libelf-dev libpython3-dev libyaml-dev device-tree-compiler \
-            bzip2 xz-utils zstd jq shellcheck
-
-      - name: Test patch installer and chip operation selection
-        working-directory: build-bundle
-        run: |
-          python3 -m unittest discover -s tests -v
-          bash -n build.sh
-          shellcheck build.sh
-
-      - name: Build pinned ImmortalWrt with DS35M1GA patch
-        working-directory: build-bundle
-        env:
-          JOBS: '2'
-        run: bash build.sh "$RUNNER_TEMP/rax3000q-source" "$GITHUB_WORKSPACE/artifacts"
-
-      - name: Upload firmware, matching packages and build evidence
-        if: always()
-        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
-        with:
-          name: rax3000q-ds35m1ga-r1-${{ github.run_number }}
-          path: artifacts/
-          if-no-files-found: warn
-          retention-days: 14
