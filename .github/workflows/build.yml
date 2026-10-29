@@ -18,6 +18,22 @@ jobs:
       - name: Checkout build bundle
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
 
+      - name: Reclaim disposable runner disk space
+        shell: bash
+        run: |
+          [[ "$RUNNER_ENVIRONMENT" == 'github-hosted' ]]
+          df -h /
+          # These are unused preinstalled SDKs on this disposable Linux VM.
+          sudo rm -rf -- /usr/local/lib/android /usr/share/dotnet /usr/local/.ghcup \
+            /opt/ghc /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          sudo apt-get clean
+          df -h /
+          available_kib=$(df -Pk / | awk 'NR == 2 {print $4}')
+          if (( available_kib < 30 * 1024 * 1024 )); then
+            printf '%s\n' 'ERROR: less than 30 GiB free; refusing another disk-starved build.' >&2
+            exit 1
+          fi
+
       - name: Verify and unpack reviewed source bundle
         run: |
           python3 - <<'PY'
@@ -48,9 +64,24 @@ jobs:
 
       - name: Build pinned ImmortalWrt with DS35M1GA patch
         working-directory: build-bundle
+        shell: bash
         env:
           JOBS: '2'
-        run: bash build.sh "$RUNNER_TEMP/rax3000q-source" "$GITHUB_WORKSPACE/artifacts"
+        run: |
+          # build.sh retains the full build.log in artifacts; avoid duplicating
+          # every verbose compiler command into the Actions worker log.
+          while sleep 300; do
+            date -u
+            df -h /
+          done &
+          monitor_pid=$!
+          stop_monitor() { kill "$monitor_pid" 2>/dev/null || true; }
+          trap stop_monitor EXIT
+          bash build.sh "$RUNNER_TEMP/rax3000q-source" "$GITHUB_WORKSPACE/artifacts" | tail -n 200
+
+      - name: Report remaining build disk space
+        if: always()
+        run: df -h /
 
       - name: Upload firmware, matching packages and build evidence
         if: always()
