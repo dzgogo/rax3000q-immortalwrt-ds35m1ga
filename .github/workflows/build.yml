@@ -59,7 +59,7 @@ jobs:
       - name: Test patch installer and chip operation selection
         working-directory: build-bundle
         run: |
-          python3 -m unittest discover -s tests -v
+          python3 -m unittest discover -s tests -t . -v
           bash -n build.sh
           shellcheck build.sh
 
