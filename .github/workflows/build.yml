@@ -1,4 +1,4 @@
-name: RAX3000Q DS35M1GA research build
+name: RAX3000QY ImmortalWRT Passwall
 
 on:
   workflow_dispatch:
