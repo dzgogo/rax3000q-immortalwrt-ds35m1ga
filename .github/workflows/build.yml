@@ -7,7 +7,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: rax3000q-ds35m1ga-${{ github.ref }}
+  group: RAX3000QY-ImmortalWRT-Passwall-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
@@ -87,7 +87,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: rax3000q-ds35m1ga-r1-${{ github.run_number }}
+          name: RAX3000QY-ImmortalWRT-Passwall-${{ github.run_number }}
           path: artifacts/
           if-no-files-found: warn
           retention-days: 14
