@@ -7,8 +7,11 @@ DS35M1GA board, with **PassWall + Xray** instead of OpenClash + Mihomo.
   ath11k smallbuffers, TZPARAM MACs) is inherited unchanged from the validated
   `rax-official-25.12.2-argon-openclash` branch.
 - Proxy stack: `luci-app-passwall` 26.9.1 + `xray-core` (VLESS / VMess / Trojan / SS) +
-  `v2ray-geodata`. Sing-box, shadowsocks-rust, haproxy, hysteria, naiveproxy,
-  shadow-tls, tuic, v2ray/xray plugins and simple-obfs are explicitly deselected.
+  `v2ray-geosite` only. The IP database (`v2ray-geoip`, 22.7MB raw) is deliberately left
+  out: Xray parses it into RAM, while mainland bypass already works through PassWall's
+  bundled `chnroute` text rules. Sing-box, shadowsocks-rust, haproxy, hysteria,
+  naiveproxy, shadow-tls, brook, v2ray/xray plugins and simple-obfs are explicitly
+  deselected.
 - Theme: stock `luci-theme-openwrt`. Argon and both OpenClash dashboards are gone.
   `luci-theme-material` is not in the pinned luci feed, so it is not used.
 - `dnsmasq-full` with nftset, nft tproxy/nat/socket kmods, `kmod-tun`, `kmod-inet-diag`.
@@ -25,12 +28,19 @@ returns most of that slot and most of that memory headroom.
 
 ## Bundle
 
-`source-bundle.zip` — SHA-256 `acde7e63b749d092126859377f6616369617aaa88fbfb8e39ce5cc79c5c6d302`
+`source-bundle.zip` — SHA-256 `9552f3b85cacacd39353c665fe8cba69e496f65dff642c65269b3ebd765c9a2d`
 
 It contains the reviewed overlay, `build.sh`, `config.seed`, `feeds.conf.lock`,
 `source.lock.json` (empty `apps.lock.json`: this branch downloads no prebuilt cores),
 the verification scripts and the tests. The workflow verifies the hash, unpacks the
 archive, runs the unit tests plus `bash -n` and `shellcheck`, then calls `build.sh`.
+Builds use `JOBS=4` (runner has 4 vCPU) and the verbose `build.log` is xz-compressed
+after the run so the artifact stays downloadable.
+
+Caveat with dropping `geoip.dat`: PassWall's own ACL modes (`chnroute`, `gfwlist`,
+`chnlist`) work unchanged, but Xray-native routing templates that reference `geoip:cn`
+will fail until that package is re-added — switch `INCLUDE_V2ray_Geodata` back on if you
+need them.
 
 Only `workflow_dispatch` is enabled. Builds upload artifacts, never Releases, and no
 workflow touches a router. A run is only a success when `BUILD-STATUS.txt` says
