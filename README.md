@@ -11,8 +11,9 @@ DS35M1GA board, with **PassWall + Xray** instead of OpenClash + Mihomo.
   `geoip:cn` / `geosite:` templates cannot fail at runtime (cost: ~25MB raw, compressed in
   the slot). Sing-box, shadowsocks-rust, haproxy, hysteria, naiveproxy, shadow-tls, brook,
   v2ray/xray plugins and simple-obfs are explicitly deselected.
-- Theme: stock `luci-theme-openwrt`. Argon and both OpenClash dashboards are gone.
-  `luci-theme-material` is not in the pinned luci feed, so it is not used.
+- Theme: stock `luci-theme-openwrt` (media served from `/luci-static/openwrt.org`).
+  Argon and both OpenClash dashboards are gone. `luci-theme-material` is not in the pinned
+  luci feed, so it is not used.
 - `dnsmasq-full` with nftset, nft tproxy/nat/socket kmods, `kmod-tun`, `kmod-inet-diag`.
 - PassWall is **disabled by default** and keeps runtime state in `/tmp`, so normal use
   does not write to the ~3MiB overlay.
@@ -25,16 +26,44 @@ Mihomo (57,475,198 bytes unpacked) plus Ruby plus two dashboards exhausted 256Mi
 Starting it locked the device up hard enough to need a power cycle. Removing the stack
 returns most of that slot and most of that memory headroom.
 
-## Bundle
+## Build inputs
 
-`source-bundle.zip` — SHA-256 `3e15912e3445f88dcc4495de0c223715836008575ca362873df4d1861fe9f9f2`
+The reviewed inputs live in **`source-bundle/`** as a plain directory. This branch used to
+ship the same files as `source-bundle.zip`; the directory form was adopted so that every
+change shows up as a reviewable diff instead of an opaque "binary file changed", and so a
+single stray byte (BOM, line ending, archive ordering) cannot silently change the identity
+of the whole input set.
 
-It contains the reviewed overlay, `build.sh`, `config.seed`, `feeds.conf.lock`,
-`source.lock.json` (empty `apps.lock.json`: this branch downloads no prebuilt cores),
-the verification scripts and the tests. The workflow verifies the hash, unpacks the
-archive, runs the unit tests plus `bash -n` and `shellcheck`, then calls `build.sh`.
-Builds use `JOBS=4` (runner has 4 vCPU) and the verbose `build.log` is xz-compressed
-after the run so the artifact stays downloadable.
+`input.sha256` lists the SHA-256 of every file under `source-bundle/`. The workflow runs
+`sha256sum --strict -c input.sha256` and then rejects any file that is present in the tree
+but missing from the manifest, so a partially staged edit cannot reach the build.
+
+Provenance no longer rests on one archive hash: the commit that carries `source-bundle/`
+**is** the identity of the input set (`GITHUB_SHA` is printed at verification time). The
+hard pins stay where they belong — `source.lock.json` (base commit, kernel, per-file
+`originals`/`payloads` hashes, post-quilt driver hash) and `feeds.conf.lock` (four feed
+revisions, with their SHA-256 checked by `build.sh`). Each run also writes
+`reviewed-build-source.tar.gz` and `SHA256SUMS` into the artifact, so every successful
+build carries its own reproducible snapshot.
+
+`source-bundle/` holds the overlay, `build.sh`, `config.seed`, `feeds.conf.lock`,
+`source.lock.json` (empty `apps.lock.json`: this branch downloads no prebuilt cores), the
+verification scripts and the tests. The workflow verifies the tree, runs the unit tests
+plus `bash -n` and `shellcheck`, then calls `build.sh`. Builds use `JOBS=4` (runner has
+4 vCPU) and the verbose `build.log` is xz-compressed after the run so the artifact stays
+downloadable.
+
+Regenerating the manifest after an edit (from the repository root):
+
+```bash
+find source-bundle -type f -not -path '*/__pycache__/*' -print0 | sort -z | xargs -0 sha256sum > input.sha256
+```
+
+Or on Windows, where `sha256sum` is absent:
+
+```powershell
+python work\make_manifest.py <repo-root>
+```
 
 Caveat on the overlay: `geoip.dat` (22.7MB raw) plus `dlc.dat` (2.3MB) sit compressed in the
 48MiB slot, so `rootfs_data` here is smaller than a geoip-less build would allow. If a run

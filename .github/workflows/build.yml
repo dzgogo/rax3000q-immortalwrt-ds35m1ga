@@ -15,7 +15,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 360
     steps:
-      - name: Checkout build bundle
+      - name: Checkout build sources
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1 (node24)
 
       - name: Reclaim disposable runner disk space
@@ -34,17 +34,22 @@ jobs:
             exit 1
           fi
 
-      - name: Verify and unpack reviewed source bundle
+      - name: Verify reviewed source tree
+        shell: bash
         run: |
-          python3 - <<'PY'
-          import hashlib, pathlib, zipfile
-          archive = pathlib.Path('source-bundle.zip')
-          expected = '3e15912e3445f88dcc4495de0c223715836008575ca362873df4d1861fe9f9f2'
-          if hashlib.sha256(archive.read_bytes()).hexdigest() != expected:
-              raise SystemExit('Source bundle checksum mismatch')
-          with zipfile.ZipFile(archive) as z:
-              z.extractall('build-bundle')
-          PY
+          cd "$GITHUB_WORKSPACE"
+          # input.sha256 pins every reviewed file; --strict rejects malformed lines.
+          sha256sum --strict -c input.sha256
+          # A file that exists but is not listed means a partial or stray edit.
+          listed=$(awk '{print $2}' input.sha256 | sed 's/^\*//' | sort)
+          present=$(find source-bundle -type f -print | sort)
+          if [[ "$listed" != "$present" ]]; then
+            diff -u <(printf '%s\n' "$listed") <(printf '%s\n' "$present") || true
+            printf '%s\n' 'ERROR: source-bundle/ does not match input.sha256' >&2
+            exit 1
+          fi
+          printf 'reviewed source tree: %s files\n' "$(printf '%s\n' "$present" | wc -l)"
+          printf 'input commit: %s\n' "$GITHUB_SHA"
 
       - name: Install Linux build dependencies
         run: |
@@ -56,14 +61,13 @@ jobs:
             bzip2 xz-utils zstd jq shellcheck
 
       - name: Test patch installer and chip operation selection
-        working-directory: build-bundle
+        working-directory: source-bundle
         run: |
           python3 -m unittest discover -s tests -v
           bash -n build.sh
           shellcheck build.sh
 
       - name: Build pinned ImmortalWrt with DS35M1GA patch and PassWall
-        working-directory: build-bundle
         shell: bash
         env:
           JOBS: '4'
@@ -80,7 +84,7 @@ jobs:
           monitor_pid=$!
           stop_monitor() { kill "$monitor_pid" 2>/dev/null || true; }
           trap stop_monitor EXIT
-          bash build.sh "$RUNNER_TEMP/rax3000q-source" "$GITHUB_WORKSPACE/artifacts" | tail -n 200
+          bash source-bundle/build.sh "$RUNNER_TEMP/rax3000q-source" "$GITHUB_WORKSPACE/artifacts" | tail -n 200
 
       - name: Compress verbose build log
         if: always()

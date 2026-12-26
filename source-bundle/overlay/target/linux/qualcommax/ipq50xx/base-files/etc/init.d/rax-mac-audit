@@ -1,0 +1,22 @@
+#!/bin/sh /etc/rc.common
+# Diagnostic only: never changes an address or network configuration.
+START=95
+
+start() {
+	. /lib/functions/system.sh
+	. /lib/functions/rax-qy.sh
+	local base lan actual_wan actual_lan
+	if ! base=$(rax_qy_mac 0); then
+		printf '%s\n' 'failed: invalid/inconsistent factory MAC; inspect system log' > /tmp/rax-mac-status
+		return 1
+	fi
+	lan=$(rax_qy_mac 1) || return 1
+	actual_wan=$(cat /sys/class/net/eth0/address 2>/dev/null)
+	actual_lan=$(cat /sys/class/net/eth1/address 2>/dev/null)
+	if [ "$actual_wan" = "$base" ] && [ "$actual_lan" = "$lan" ]; then
+		printf '%s\n' 'factory-valid: eth0/eth1 match native NVMEM mapping; Wi-Fi needs runtime check' > /tmp/rax-mac-status
+	else
+		printf '%s\n' "mismatch-or-user-override: eth0=$actual_wan expected=$base eth1=$actual_lan expected=$lan" > /tmp/rax-mac-status
+	fi
+	logger -t rax-qy "$(cat /tmp/rax-mac-status)"
+}
