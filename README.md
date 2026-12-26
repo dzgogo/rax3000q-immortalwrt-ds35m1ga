@@ -27,7 +27,7 @@ returns most of that slot and most of that memory headroom.
 
 ## Bundle
 
-`source-bundle.zip` — SHA-256 `99da49a450adb24fcb5b9e212a9990ccb56ee2b1e86766367afdb922077b85dd`
+`source-bundle.zip` — SHA-256 `3e15912e3445f88dcc4495de0c223715836008575ca362873df4d1861fe9f9f2`
 
 It contains the reviewed overlay, `build.sh`, `config.seed`, `feeds.conf.lock`,
 `source.lock.json` (empty `apps.lock.json`: this branch downloads no prebuilt cores),
