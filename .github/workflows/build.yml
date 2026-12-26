@@ -1,4 +1,4 @@
-name: RAX QY official 25.12.2 Argon OpenClash
+name: RAX QY official 25.12.2 PassWall
 
 on:
   workflow_dispatch:
@@ -39,7 +39,7 @@ jobs:
           python3 - <<'PY'
           import hashlib, pathlib, zipfile
           archive = pathlib.Path('source-bundle.zip')
-          expected = 'bb53b61c04544aea48f0c8985515aee4dee840cbedfaa18b6194b7a41f0a0f19'
+          expected = 'acde7e63b749d092126859377f6616369617aaa88fbfb8e39ce5cc79c5c6d302'
           if hashlib.sha256(archive.read_bytes()).hexdigest() != expected:
               raise SystemExit('Source bundle checksum mismatch')
           with zipfile.ZipFile(archive) as z:
@@ -62,7 +62,7 @@ jobs:
           bash -n build.sh
           shellcheck build.sh
 
-      - name: Build pinned ImmortalWrt with DS35M1GA patch
+      - name: Build pinned ImmortalWrt with DS35M1GA patch and PassWall
         working-directory: build-bundle
         shell: bash
         env:
@@ -90,7 +90,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: rax-qy-official-25.12.2-r2-${{ github.run_number }}
+          name: rax-qy-official-25.12.2-passwall-r1-${{ github.run_number }}
           path: artifacts/
           if-no-files-found: warn
           retention-days: 14
