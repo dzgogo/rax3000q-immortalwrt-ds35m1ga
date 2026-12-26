@@ -1,4 +1,4 @@
-name: RAX QY official 25.12.2 PassWall
+name: RAX3000QY-PassWall
 
 on:
   workflow_dispatch:
